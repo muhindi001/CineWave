@@ -4,6 +4,7 @@ import MovieCard from "../../movies/MovieCard";
 import { useAuth } from "../../../context/AuthContext";
 import catalogueService from "../../../services/catalogueService";
 import Footer from "../Footer";
+import Brand from "../Brand";
 
 const posterTiles = [
     { title: "AFTERLIGHT", art: "linear-gradient(145deg, #253c68, #a55f57 58%, #e2a35a)" },
@@ -125,9 +126,12 @@ export default function LandingPage() {
                     />
                 </svg>
                 <header className="relative z-10 mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-5 sm:px-10">
-                    <Link to="/" className="text-xl font-black tracking-tight text-red-600 sm:text-2xl">
+                    <Brand
+                        to="/"
+                        className="text-xl font-black tracking-tight text-red-600 sm:text-2xl"
+                    >
                         CINEWAVE
-                    </Link>
+                    </Brand>
                     <nav className="flex items-center gap-3">
                         <Link
                             to="/login"

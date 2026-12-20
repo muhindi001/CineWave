@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Volume2, VolumeX } from "lucide-react";
 import { createPortal } from "react-dom";
-import { Link } from "react-router-dom";
+import catalogueService from "../../services/catalogueService";
 import trailerService from "../../services/trailerService";
 
 const PREVIEW_WIDTH = 340;
@@ -26,6 +26,7 @@ export default function TrailerHoverPreview({ item, mediaType, children }) {
   const [trailers, setTrailers] = useState(null);
   const [error, setError] = useState("");
   const [muted, setMuted] = useState(true);
+  const [startingPlayback, setStartingPlayback] = useState(false);
   const trailer = trailers?.[0];
 
   const updatePosition = () => {
@@ -139,8 +140,44 @@ export default function TrailerHoverPreview({ item, mediaType, children }) {
     ...(item.genre_details || []).map((genre) => genre.name),
     ...(item.category_details || []).map((category) => category.name),
   ].filter(Boolean);
-  const playUrl =
-    mediaType === "movie" ? `/watch/${item.id}` : `/series/${item.id}/seasons`;
+  const startPlayback = async () => {
+    if (mediaType === "movie") {
+      window.location.assign(`/watch/movie/${item.id}`);
+      return;
+    }
+
+    setStartingPlayback(true);
+    setError("");
+
+    try {
+      const seasonResponse = await catalogueService.getSeasons(item.id);
+      const seasons = Array.isArray(seasonResponse)
+        ? seasonResponse
+        : seasonResponse.results || [];
+
+      for (const season of seasons) {
+        const episodeResponse = await catalogueService.getEpisodes(season.id);
+        const episodes = Array.isArray(episodeResponse)
+          ? episodeResponse
+          : episodeResponse.results || [];
+        const firstEpisode = episodes[0];
+
+        if (firstEpisode) {
+          window.location.assign(`/watch/episode/${firstEpisode.id}`);
+          return;
+        }
+      }
+
+      setError("No episodes are available to play.");
+    } catch (requestError) {
+      setError(
+        requestError.response?.data?.error ||
+          "Unable to start playback. Please try again."
+      );
+    } finally {
+      setStartingPlayback(false);
+    }
+  };
 
   return (
     <div
@@ -220,13 +257,19 @@ export default function TrailerHoverPreview({ item, mediaType, children }) {
                 {item.description || "Discover more about this title."}
               </p>
               {error && <p className="text-xs text-gray-400">{error}</p>}
-              <Link
-                to={playUrl}
-                onClick={(event) => event.stopPropagation()}
-                className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-gray-900 transition hover:bg-gray-200"
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  startPlayback();
+                }}
+                disabled={startingPlayback}
+                className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-gray-900 transition hover:bg-gray-200 disabled:cursor-wait disabled:opacity-70"
               >
-                ▶ <span>Play</span>
-              </Link>
+                <span aria-hidden="true">▶</span>
+                <span>{startingPlayback ? "Loading..." : "Play"}</span>
+              </button>
             </div>
           </div>,
           document.body

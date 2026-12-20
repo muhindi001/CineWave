@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Eye, EyeOff } from "lucide-react";
 
 import AuthLayout from "../../components/auth/AuthLayout";
@@ -7,6 +7,7 @@ import { useAuth } from "../../context/AuthContext";
 
 export default function Login() {
     const navigate = useNavigate();
+    const location = useLocation();
     const { login } = useAuth();
 
     const [formData, setFormData] = useState({
@@ -32,7 +33,11 @@ export default function Login() {
 
         try {
             await login(formData);
-            navigate("/dashboard", { replace: true });
+            const from = location.state?.from;
+            const destination = from?.pathname
+                ? `${from.pathname}${from.search || ""}${from.hash || ""}`
+                : "/dashboard";
+            navigate(destination, { replace: true });
         } catch (err) {
             const data = err.response?.data;
 

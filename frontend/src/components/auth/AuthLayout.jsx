@@ -1,15 +1,13 @@
-import { Link } from "react-router-dom";
+import Brand from "../layout/Brand";
 
 export default function AuthLayout({ children, title, subtitle }) {
     return (
         <div className="min-h-screen bg-[#08080D] text-white flex flex-col">
             <header className="px-6 py-5">
-                <Link
+                <Brand
                     to="/"
                     className="text-3xl font-bold text-red-600"
-                >
-                    CineWave
-                </Link>
+                />
             </header>
 
             <main className="flex flex-1 items-center justify-center px-4 py-10">

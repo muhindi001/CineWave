@@ -305,7 +305,7 @@ export default function VideoPlayer({
       <div className="relative">
         <video
           ref={videoRef}
-          className="max-h-[75vh] w-full"
+          className="aspect-video max-h-[75vh] w-full bg-black object-contain"
           controls={false}
           playsInline
           onEnded={handleEnded}

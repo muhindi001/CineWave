@@ -7,6 +7,7 @@ from .views import (
     VideoSourceViewSet,
     PlaybackView,
     WatchHistoryViewSet,
+    ContinueWatchingView,
 )
 
 
@@ -26,6 +27,11 @@ router.register(
 
 
 urlpatterns = [
+    path(
+        "continue-watching/",
+        ContinueWatchingView.as_view(),
+        name="continue-watching",
+    ),
     path("", include(router.urls)),
     path("playback/", PlaybackView.as_view(), name="playback"),
     path("metadata/<str:content_type>/<int:content_id>/", PlaybackMetadataView.as_view(), name="playback-metadata"),

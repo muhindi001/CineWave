@@ -24,26 +24,24 @@ const streamingService = {
     return response.data;
   },
 
-  // Save playback progress
-  updateProgress: async (data) => {
-    const response = await api.post(
-      "/streaming/progress/",
-      data
-    );
-
-    return response.data;
-  },
-
-   // Keep your existing Phase 5 methods.
-
   getPlaybackMetadata(contentType, contentId) {
     return api.get(
       `/streaming/metadata/${contentType}/${contentId}/`
     );
   },
 
-  updateProgress(data) {
-    return api.post("/streaming/progress/", data);
+  updateProgress: async ({ content_type, content_id, position, duration }) => {
+    if (content_type !== "movie" && content_type !== "episode") {
+      throw new Error("Playback content type must be movie or episode.");
+    }
+
+    const response = await api.post("/streaming/history/", {
+      [content_type]: content_id,
+      progress_seconds: Math.max(0, Math.floor(position)),
+      completed: duration > 0 && position >= duration,
+    });
+
+    return response.data;
   },
 
   // Watch history

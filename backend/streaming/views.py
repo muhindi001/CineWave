@@ -184,3 +184,25 @@ class WatchHistoryViewSet(viewsets.ModelViewSet):
                 else status.HTTP_200_OK
             ),
         )
+
+
+class ContinueWatchingView(APIView):
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        history = WatchHistory.objects.filter(
+            user=request.user,
+            completed=False,
+            progress_seconds__gt=0,
+        ).select_related(
+            "movie",
+            "episode",
+        )
+
+        serializer = WatchHistorySerializer(
+            history,
+            many=True,
+            context={"request": request},
+        )
+        return Response(serializer.data)

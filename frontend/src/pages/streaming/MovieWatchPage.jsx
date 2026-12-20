@@ -1,10 +1,18 @@
 
 import { useCallback, useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 
 import VideoPlayer from "../../components/streaming/VideoPlayer";
+import WatchPageLayout from "../../components/streaming/WatchPageLayout";
 import catalogueService from "../../services/catalogueService";
 import streamingService from "../../services/streamingService";
+
+function getPersonPhoto(person) {
+  if (!person?.photo) return "";
+  if (person.photo.startsWith("http")) return person.photo;
+  return `${import.meta.env.VITE_API_URL || "http://127.0.0.1:8000/api"}`
+    .replace(/\/api\/?$/, "") + person.photo;
+}
 
 export default function MovieWatchPage() {
   const { id } = useParams();
@@ -29,11 +37,10 @@ export default function MovieWatchPage() {
 
         if (!active) return;
 
-        setMovie(movieResponse.data);
+        setMovie(movieResponse);
         setMetadata(metadataResponse.data);
 
-        const history = historyResponse.data.results
-          ?? historyResponse.data;
+        const history = historyResponse.results ?? historyResponse;
 
         const record = history.find(
           (item) =>
@@ -88,31 +95,120 @@ export default function MovieWatchPage() {
     );
   }
 
-  return (
-    <main className="mx-auto max-w-6xl space-y-6 p-4 text-white">
-      <Link
-        to={`/movies/${id}`}
-        className="text-gray-300 hover:text-white"
-      >
-        ← Back to movie details
-      </Link>
+  const cast = (movie.credits || [])
+    .filter((credit) => credit.role === "actor" && credit.person_details)
+    .slice(0, 7);
+  const subtitles = metadata.subtitles || [];
 
-      <VideoPlayer
-        title={movie.title}
-        hlsUrl={metadata.hls_url}
-        subtitles={metadata.subtitles}
-        introStart={metadata.intro_start}
-        introEnd={metadata.intro_end}
-        initialPosition={initialPosition}
-        onProgress={saveProgress}
-      />
+  const sidebar = (
+    <>
+      <section className="border-b border-white/10 p-4">
+        <h2 className="font-semibold">Format</h2>
+        <p className="mt-2 text-xs text-gray-400">
+          Adaptive HLS streaming
+        </p>
+        <span className="mt-3 inline-flex rounded bg-white/10 px-2 py-1 text-xs text-gray-200">
+          Auto quality
+        </span>
+      </section>
+      <section className="p-4">
+        <h2 className="font-semibold">Resources</h2>
+        <p className="mt-1 text-xs text-gray-400">Source: CineWave</p>
+        <h3 className="mt-5 text-sm font-medium">Subtitles</h3>
+        {subtitles.length ? (
+          <ul className="mt-2 space-y-2">
+            {subtitles.map((subtitle) => (
+              <li
+                key={subtitle.id}
+                className="rounded bg-white/5 px-3 py-2 text-xs text-gray-300"
+              >
+                {subtitle.label || subtitle.language}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-2 text-xs text-gray-500">
+            No subtitles available
+          </p>
+        )}
+      </section>
+    </>
+  );
 
+  const details = (
+    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(280px,0.7fr)]">
       <section>
-        <h1 className="text-2xl font-bold">{movie.title}</h1>
-        <p className="mt-2 text-gray-400">
-          {movie.description}
+        <h2 className="mb-4 text-lg font-bold">
+          Top Cast ({cast.length})
+        </h2>
+        {cast.length ? (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+            {cast.map((credit) => {
+              const person = credit.person_details;
+              const photo = getPersonPhoto(person);
+              return (
+                <div
+                  key={credit.id}
+                  className="flex min-w-0 items-center gap-3 rounded-lg border border-white/10 bg-[#1a1b1f] p-3"
+                >
+                  {photo ? (
+                    <img
+                      src={photo}
+                      alt=""
+                      className="h-12 w-12 shrink-0 rounded-md object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-md bg-white/10 text-sm font-semibold text-gray-300">
+                      {person.name?.slice(0, 1) || "?"}
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium">{person.name}</p>
+                    {credit.character_name && (
+                      <p className="truncate text-xs text-gray-400">
+                        {credit.character_name}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <p className="text-sm text-gray-400">Cast information unavailable.</p>
+        )}
+      </section>
+      <section className="rounded-lg border border-white/10 bg-[#1a1b1f] p-4">
+        <h2 className="text-lg font-bold">{movie.title}</h2>
+        <div className="mt-3 flex flex-wrap gap-3 text-sm text-gray-400">
+          {movie.release_date && <span>{movie.release_date.slice(0, 4)}</span>}
+          {movie.duration > 0 && <span>{movie.duration} min</span>}
+          {movie.rating != null && <span>★ {movie.rating}</span>}
+        </div>
+        <p className="mt-4 text-sm leading-6 text-gray-300">
+          {movie.description || "No description available."}
         </p>
       </section>
-    </main>
+    </div>
+  );
+
+  return (
+    <WatchPageLayout
+      backTo={`/movies/${id}`}
+      backLabel="Back to movie"
+      sidebar={sidebar}
+      details={details}
+      player={
+        <VideoPlayer
+          title={movie.title}
+          hlsUrl={metadata.hls_url}
+          subtitles={subtitles}
+          introStart={metadata.intro_start}
+          introEnd={metadata.intro_end}
+          initialPosition={initialPosition}
+          onProgress={saveProgress}
+        />
+      }
+    />
   );
 }

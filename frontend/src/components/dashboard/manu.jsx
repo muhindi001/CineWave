@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 import { useAuth } from "../../context/AuthContext";
+import Brand from "../layout/Brand";
 
 const mainItems = [
   { label: "Home", to: "/dashboard", icon: House, end: true },
@@ -55,16 +56,10 @@ export default function DashboardMenu({
   return (
     <aside className="flex h-full w-[190px] shrink-0 flex-col border-r border-white/[0.07] bg-[#0b0c0f] px-3 py-4">
       {!hideBrand && (
-        <NavLink
+        <Brand
           to="/dashboard"
-          onClick={onNavigate}
-          className="mb-7 flex items-center gap-2 px-2 text-lg font-black tracking-tight text-white"
-        >
-          <span className="flex h-7 w-7 items-center justify-center rounded-md bg-green-400 text-[#0b0c0f]">
-            <Clapperboard size={17} />
-          </span>
-          CineWave
-        </NavLink>
+          className="mb-7 px-2 text-lg font-black tracking-tight text-white"
+        />
       )}
 
       <nav className="space-y-1" aria-label="Dashboard navigation">
