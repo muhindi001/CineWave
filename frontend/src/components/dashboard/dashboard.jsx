@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 
 import DashboardMenu from "./manu";
+import Brand from "../layout/Brand";
 import ContinueWatching from "../streaming/ContinueWatching";
 import TrailerHoverPreview from "../trailers/TrailerHoverPreview";
 import { useAuth } from "../../context/AuthContext";
@@ -906,15 +907,10 @@ export default function Dashboard() {
             <Menu size={21} />
           </button>
 
-          <Link
+          <Brand
             to="/dashboard"
-            className="flex shrink-0 items-center gap-2 text-sm font-bold text-white"
-          >
-            <span className="flex h-7 w-7 items-center justify-center rounded-md bg-cyan-400 text-[#101114]">
-              <span className="text-xs">▶</span>
-            </span>
-            CineWave
-          </Link>
+            className="text-sm font-bold text-white"
+          />
         </div>
 
         <label className="mx-auto flex h-9 w-full min-w-0 max-w-2xl items-center gap-2 rounded bg-[#393a3d] px-3 text-gray-300">
