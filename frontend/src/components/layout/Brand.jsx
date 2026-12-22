@@ -4,6 +4,8 @@ export default function Brand({
   to = "/",
   className = "",
   children = "CineWave",
+  logoSrc = "/cinewave-logo.svg",
+  logoClassName = "h-8 w-8",
 }) {
   return (
     <Link
@@ -11,10 +13,10 @@ export default function Brand({
       className={`inline-flex shrink-0 items-center gap-2 ${className}`}
     >
       <img
-        src="/cinewave-logo.svg"
+        src={logoSrc}
         alt=""
         aria-hidden="true"
-        className="h-8 w-8 object-contain"
+        className={`${logoClassName} object-contain`}
       />
       <span>{children}</span>
     </Link>

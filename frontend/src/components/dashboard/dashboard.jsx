@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import {
   ChevronRight,
   Globe2,
@@ -516,6 +516,7 @@ function ContentRail({
 
 export default function Dashboard() {
   const { user } = useAuth();
+  const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
@@ -576,6 +577,14 @@ export default function Dashboard() {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (!location.hash || loading) return;
+    const sectionId = decodeURIComponent(location.hash.slice(1));
+    document.getElementById(sectionId)?.scrollIntoView({
+      behavior: "smooth",
+    });
+  }, [location.hash, loading]);
 
   useEffect(() => {
     if (!searchOpen) return undefined;
@@ -909,8 +918,12 @@ export default function Dashboard() {
 
           <Brand
             to="/dashboard"
-            className="text-sm font-bold text-white"
-          />
+            className="text-lg font-bold text-white"
+            logoSrc="/cinewave-logo.svg"
+            logoClassName="h-10 w-10"
+          >
+            MovieBox
+          </Brand>
         </div>
 
         <label className="mx-auto flex h-9 w-full min-w-0 max-w-2xl items-center gap-2 rounded bg-[#393a3d] px-3 text-gray-300">

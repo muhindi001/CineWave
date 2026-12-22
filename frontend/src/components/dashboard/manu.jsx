@@ -34,6 +34,7 @@ const mainItems = [
 export default function DashboardMenu({
   genres = [],
   onGenreSelect,
+  onSectionSelect,
   onNavigate,
   compact = false,
   hideBrand = false,
@@ -49,17 +50,23 @@ export default function DashboardMenu({
   };
 
   const scrollTo = (id) => {
-    document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
+    const section = document.getElementById(id);
+    if (section) section.scrollIntoView({ behavior: "smooth" });
+    else onSectionSelect?.(id);
     onNavigate?.();
   };
 
   return (
-    <aside className="flex h-full w-[190px] shrink-0 flex-col border-r border-white/[0.07] bg-[#0b0c0f] px-3 py-4">
+    <aside className="flex h-full w-[190px] shrink-0 flex-col overflow-y-auto border-r border-white/[0.07] bg-[#0b0c0f] px-3 py-4">
       {!hideBrand && (
         <Brand
           to="/dashboard"
           className="mb-7 px-2 text-lg font-black tracking-tight text-white"
-        />
+          logoSrc="/cinewave-logo.svg"
+          logoClassName="h-10 w-10"
+        >
+          MovieBox
+        </Brand>
       )}
 
       <nav className="space-y-1" aria-label="Dashboard navigation">
@@ -89,7 +96,10 @@ export default function DashboardMenu({
               <button
                 key={genre.id}
                 type="button"
-                onClick={() => onGenreSelect?.(genre)}
+                onClick={() => {
+                  onGenreSelect?.(genre);
+                  onNavigate?.();
+                }}
                 className="flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-left text-sm text-gray-400 transition hover:bg-white/[0.06] hover:text-white"
               >
                 <Icon size={17} />

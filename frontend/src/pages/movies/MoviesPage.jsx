@@ -4,14 +4,23 @@ import {
   ChevronRight,
   Film,
   House,
+  Menu,
   Search,
   Tv,
+  X,
 } from "lucide-react";
-import { Link, NavLink } from "react-router-dom";
+import { Link, NavLink, useNavigate } from "react-router-dom";
 import DashboardMenu from "../../components/dashboard/manu";
 import catalogueService from "../../services/catalogueService";
 import personalizationService from "../../services/personalizationService";
 import TrailerHoverPreview from "../../components/trailers/TrailerHoverPreview";
+import {
+  libraryFilterOptions,
+  matchesLibraryCountry,
+  matchesLibraryGenre,
+  matchesLibraryLanguage,
+  matchesLibraryYear,
+} from "../../constants/libraryFilters";
 
 const getResults = (response) =>
   Array.isArray(response) ? response : response?.results || [];
@@ -148,10 +157,14 @@ function MovieSection({ title, movies }) {
 }
 
 export default function MoviesPage() {
+  const navigate = useNavigate();
   const [movies, setMovies] = useState([]);
+  const [genres, setGenres] = useState([]);
   const [categories, setCategories] = useState([]);
   const [favorites, setFavorites] = useState([]);
+  const [selectedGenre, setSelectedGenre] = useState("");
   const [activeTab, setActiveTab] = useState("all");
+  const [menuOpen, setMenuOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
   const [libraryFilters, setLibraryFilters] = useState({
@@ -197,6 +210,15 @@ export default function MoviesPage() {
           setCategories([]);
           setCategoryError("Movie categories could not be loaded.");
         }
+      });
+
+    catalogueService
+      .getGenres()
+      .then((data) => {
+        if (active) setGenres(getResults(data));
+      })
+      .catch(() => {
+        if (active) setError("Unable to load movie genres.");
       });
 
     return () => {
@@ -252,10 +274,15 @@ export default function MoviesPage() {
         !category ||
         movie.categories?.some((id) => String(id) === category) ||
         movie.category_details?.some((item) => String(item.id) === category);
+      const matchesGenre =
+        !selectedGenre ||
+        getMovieLabels(movie).some(
+          (label) => label.toLowerCase() === selectedGenre.toLowerCase()
+        );
 
-      return matchesSearch && matchesCategory;
+      return matchesSearch && matchesCategory && matchesGenre;
     });
-  }, [movies, search, category]);
+  }, [movies, search, category, selectedGenre]);
 
   const filteredFavorites = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -269,24 +296,16 @@ export default function MoviesPage() {
         [movie.title, movie.description, movie.country, movie.language, ...labels]
           .filter(Boolean)
           .some((value) => value.toLowerCase().includes(query));
-      const matchesGenre =
-        !libraryFilters.genre ||
-        labels.some(
-          (label) =>
-            label.toLowerCase() === libraryFilters.genre.toLowerCase()
-        );
-      const matchesCountry =
-        !libraryFilters.country ||
-        movie.country?.toLowerCase() === libraryFilters.country.toLowerCase();
-      const matchesYear =
-        !libraryFilters.year ||
-        (libraryFilters.year.endsWith("s")
-          ? year.startsWith(libraryFilters.year.slice(0, -1))
-          : year === libraryFilters.year);
-      const matchesLanguage =
-        !libraryFilters.language ||
-        movie.language?.toLowerCase() ===
-          libraryFilters.language.toLowerCase();
+      const matchesGenre = matchesLibraryGenre(labels, libraryFilters.genre);
+      const matchesCountry = matchesLibraryCountry(
+        movie.country,
+        libraryFilters.country
+      );
+      const matchesYear = matchesLibraryYear(year, libraryFilters.year);
+      const matchesLanguage = matchesLibraryLanguage(
+        movie.language,
+        libraryFilters.language
+      );
 
       return (
         matchesSearch &&
@@ -311,52 +330,6 @@ export default function MoviesPage() {
     }
     return filtered;
   }, [favorites, search, libraryFilters]);
-
-  const libraryFilterOptions = useMemo(() => {
-    const uniqueValues = (values) =>
-      [...new Set(values.filter(Boolean).map((value) => String(value).trim()))]
-        .sort((a, b) => a.localeCompare(b));
-    const years = uniqueValues(
-      favorites.map(
-        (movie) =>
-          movie.release_date?.slice(0, 4) || movie.release_year
-      )
-    ).sort((a, b) => Number(b) - Number(a));
-
-    return {
-      genre: [
-        { value: "", label: "All" },
-        ...uniqueValues(favorites.flatMap(getMovieLabels)).map((label) => ({
-          value: label,
-          label,
-        })),
-      ],
-      country: [
-        { value: "", label: "All" },
-        ...uniqueValues(favorites.map((movie) => movie.country)).map(
-          (country) => ({ value: country, label: country })
-        ),
-      ],
-      year: [
-        { value: "", label: "All" },
-        ...uniqueValues(
-          years.map((year) => `${year.slice(0, 3)}0s`)
-        ).map((year) => ({ value: year, label: year })),
-        ...years.map((year) => ({ value: year, label: year })),
-      ],
-      language: [
-        { value: "", label: "All" },
-        ...uniqueValues(favorites.map((movie) => movie.language)).map(
-          (language) => ({ value: language, label: language })
-        ),
-      ],
-      sort: [
-        { value: "for-you", label: "For You" },
-        { value: "latest", label: "Latest" },
-        { value: "rating", label: "Rating" },
-      ],
-    };
-  }, [favorites]);
 
   const sections = useMemo(() => {
     const labels = [
@@ -401,14 +374,29 @@ export default function MoviesPage() {
   return (
     <div className="min-h-screen overflow-x-hidden bg-[#111216] text-white">
       <aside className="fixed inset-y-0 left-0 z-30 hidden lg:block">
-        <DashboardMenu compact />
+        <DashboardMenu
+          genres={genres}
+          onGenreSelect={(genre) => {
+            setSelectedGenre(genre.name);
+            setActiveTab("all");
+          }}
+          onSectionSelect={(id) => navigate(`/dashboard#${id}`)}
+        />
       </aside>
 
       <main className="px-4 py-5 sm:px-7 sm:py-8 lg:ml-[190px] lg:px-10">
         <nav
           aria-label="Dashboard navigation"
-          className="mb-6 flex gap-2 border-b border-white/10 pb-3 lg:hidden"
+          className="mb-6 flex items-center gap-2 border-b border-white/10 pb-3 lg:hidden"
         >
+          <button
+            type="button"
+            aria-label="Open dashboard menu"
+            className="rounded-md p-2 text-gray-300 hover:bg-white/10"
+            onClick={() => setMenuOpen(true)}
+          >
+            <Menu size={18} />
+          </button>
           {[
             { label: "Home", to: "/dashboard", icon: House },
             { label: "Movie", to: "/movies", icon: Film },
@@ -430,6 +418,35 @@ export default function MoviesPage() {
             </NavLink>
           ))}
         </nav>
+        {menuOpen && (
+          <div className="fixed inset-0 z-50 lg:hidden">
+            <button
+              type="button"
+              aria-label="Close dashboard menu"
+              className="absolute inset-0 bg-black/70"
+              onClick={() => setMenuOpen(false)}
+            />
+            <div className="relative h-full w-[190px]">
+              <button
+                type="button"
+                aria-label="Close dashboard menu"
+                className="absolute right-2 top-2 z-10 rounded p-1.5 text-gray-300 hover:bg-white/10"
+                onClick={() => setMenuOpen(false)}
+              >
+                <X size={18} />
+              </button>
+              <DashboardMenu
+                genres={genres}
+                onGenreSelect={(genre) => {
+                  setSelectedGenre(genre.name);
+                  setActiveTab("all");
+                }}
+                onSectionSelect={(id) => navigate(`/dashboard#${id}`)}
+                onNavigate={() => setMenuOpen(false)}
+              />
+            </div>
+          </div>
+        )}
 
       <header className="mb-7">
         <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Movies</h1>

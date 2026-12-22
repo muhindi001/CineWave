@@ -1,12 +1,20 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronRight, Film, House, Tv } from "lucide-react";
-import { Link, NavLink } from "react-router-dom";
+import { ChevronRight, Film, House, Menu, Tv, X } from "lucide-react";
+import { Link, NavLink, useNavigate } from "react-router-dom";
 import SeriesGrid from "../../components/series/SeriesGrid";
 import DashboardMenu from "../../components/dashboard/manu";
 import catalogueService from "../../services/catalogueService";
 import personalizationService from "../../services/personalizationService";
 import TrailerHoverPreview from "../../components/trailers/TrailerHoverPreview";
+import {
+  libraryFilterOptions,
+  matchesLibraryCountry,
+  matchesLibraryGenre,
+  matchesLibraryLanguage,
+  matchesLibraryYear,
+  seriesLibrarySortOptions,
+} from "../../constants/libraryFilters";
 
 function getSeriesLabels(series) {
   return [
@@ -161,15 +169,21 @@ function FilterRow({ label, options, value, onChange }) {
 }
 
 const SeriesPage = () => {
+  const navigate = useNavigate();
   const [series, setSeries] = useState([]);
+  const [genres, setGenres] = useState([]);
   const [genreNames, setGenreNames] = useState(new Map());
   const [genreError, setGenreError] = useState("");
   const [favorites, setFavorites] = useState([]);
+  const [selectedGenre, setSelectedGenre] = useState("");
   const [activeTab, setActiveTab] = useState("all");
+  const [menuOpen, setMenuOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [libraryFilters, setLibraryFilters] = useState({
     genre: "",
+    country: "",
     year: "",
+    language: "",
     sort: "for-you",
   });
   const [page, setPage] = useState(1);
@@ -186,9 +200,9 @@ const SeriesPage = () => {
       .getGenres()
       .then((data) => {
         if (active) {
-          setGenreNames(
-            new Map(getResults(data).map((genre) => [genre.id, genre.name]))
-          );
+          const results = getResults(data);
+          setGenres(results);
+          setGenreNames(new Map(results.map((genre) => [genre.id, genre.name])));
         }
       })
       .catch(() => {
@@ -278,23 +292,31 @@ const SeriesPage = () => {
         [item.title, item.description, ...labels]
           .filter(Boolean)
           .some((value) => value.toLowerCase().includes(query));
-      const matchesGenre =
-        !libraryFilters.genre ||
-        labels.some(
-          (label) =>
-            label.toLowerCase() === libraryFilters.genre.toLowerCase()
-        );
-      const matchesYear =
-        !libraryFilters.year ||
-        (libraryFilters.year.endsWith("s")
-          ? year.startsWith(libraryFilters.year.slice(0, -1))
-          : year === libraryFilters.year);
+      const matchesGenre = matchesLibraryGenre(labels, libraryFilters.genre);
+      const matchesCountry = matchesLibraryCountry(
+        item.country,
+        libraryFilters.country
+      );
+      const matchesYear = matchesLibraryYear(year, libraryFilters.year);
+      const matchesLanguage = matchesLibraryLanguage(
+        item.language,
+        libraryFilters.language
+      );
 
-      return matchesSearch && matchesGenre && matchesYear;
+      return (
+        matchesSearch &&
+        matchesGenre &&
+        matchesCountry &&
+        matchesYear &&
+        matchesLanguage
+      );
     })
     .sort((a, b) => {
       if (libraryFilters.sort === "latest") {
         return Number(b.release_year || 0) - Number(a.release_year || 0);
+      }
+      if (libraryFilters.sort === "rating") {
+        return Number(b.rating || 0) - Number(a.rating || 0);
       }
       if (libraryFilters.sort === "title") {
         return (a.title || "").localeCompare(b.title || "");
@@ -302,43 +324,17 @@ const SeriesPage = () => {
       return 0;
     });
 
-  const libraryFilterOptions = (() => {
-    const uniqueValues = (values) =>
-      [...new Set(values.filter(Boolean).map((value) => String(value).trim()))]
-        .sort((a, b) => a.localeCompare(b));
-    const years = uniqueValues(
-      favorites.map((item) => item.release_year)
-    ).sort((a, b) => Number(b) - Number(a));
-
-    return {
-      genre: [
-        { value: "", label: "All" },
-        ...uniqueValues(favorites.flatMap(getSeriesLabels)).map((label) => ({
-          value: label,
-          label,
-        })),
-      ],
-      year: [
-        { value: "", label: "All" },
-        ...uniqueValues(years.map((year) => `${year.slice(0, 3)}0s`)).map(
-          (year) => ({ value: year, label: year })
-        ),
-        ...years.map((year) => ({ value: year, label: year })),
-      ],
-      sort: [
-        { value: "for-you", label: "For You" },
-        { value: "latest", label: "Latest" },
-        { value: "title", label: "A-Z" },
-      ],
-    };
-  })();
-
   const allSeries = useMemo(
     () =>
       series.filter(
-        (item) => !item.status || item.status === "published"
+        (item) =>
+          (!item.status || item.status === "published") &&
+          (!selectedGenre ||
+            getCatalogueSeriesLabels(item, genreNames).some(
+              (label) => label.toLowerCase() === selectedGenre.toLowerCase()
+            ))
       ),
-    [series]
+    [series, genreNames, selectedGenre]
   );
   const seriesRails = useMemo(() => {
     const labelsFor = (item) => getCatalogueSeriesLabels(item, genreNames);
@@ -395,14 +391,29 @@ const SeriesPage = () => {
   return (
     <div className="min-h-screen overflow-x-hidden bg-gray-950 text-white">
       <aside className="fixed inset-y-0 left-0 z-30 hidden lg:block">
-        <DashboardMenu compact />
+        <DashboardMenu
+          genres={genres}
+          onGenreSelect={(genre) => {
+            setSelectedGenre(genre.name);
+            setActiveTab("all");
+          }}
+          onSectionSelect={(id) => navigate(`/dashboard#${id}`)}
+        />
       </aside>
 
       <main className="px-5 py-5 md:px-10 md:py-10 lg:ml-[190px]">
         <nav
           aria-label="Dashboard navigation"
-          className="mb-6 flex gap-2 border-b border-white/10 pb-3 lg:hidden"
+          className="mb-6 flex items-center gap-2 border-b border-white/10 pb-3 lg:hidden"
         >
+          <button
+            type="button"
+            aria-label="Open dashboard menu"
+            className="rounded-md p-2 text-gray-300 hover:bg-white/10"
+            onClick={() => setMenuOpen(true)}
+          >
+            <Menu size={18} />
+          </button>
           {[
             { label: "Home", to: "/dashboard", icon: House },
             { label: "Movie", to: "/movies", icon: Film },
@@ -424,6 +435,35 @@ const SeriesPage = () => {
             </NavLink>
           ))}
         </nav>
+        {menuOpen && (
+          <div className="fixed inset-0 z-50 lg:hidden">
+            <button
+              type="button"
+              aria-label="Close dashboard menu"
+              className="absolute inset-0 bg-black/70"
+              onClick={() => setMenuOpen(false)}
+            />
+            <div className="relative h-full w-[190px]">
+              <button
+                type="button"
+                aria-label="Close dashboard menu"
+                className="absolute right-2 top-2 z-10 rounded p-1.5 text-gray-300 hover:bg-white/10"
+                onClick={() => setMenuOpen(false)}
+              >
+                <X size={18} />
+              </button>
+              <DashboardMenu
+                genres={genres}
+                onGenreSelect={(genre) => {
+                  setSelectedGenre(genre.name);
+                  setActiveTab("all");
+                }}
+                onSectionSelect={(id) => navigate(`/dashboard#${id}`)}
+                onNavigate={() => setMenuOpen(false)}
+              />
+            </div>
+          </div>
+        )}
 
         <div className="mb-10">
           <h1 className="text-4xl font-bold">
@@ -497,6 +537,14 @@ const SeriesPage = () => {
                 }
               />
               <FilterRow
+                label="Country"
+                options={libraryFilterOptions.country}
+                value={libraryFilters.country}
+                onChange={(country) =>
+                  setLibraryFilters((current) => ({ ...current, country }))
+                }
+              />
+              <FilterRow
                 label="Year"
                 options={libraryFilterOptions.year}
                 value={libraryFilters.year}
@@ -505,8 +553,16 @@ const SeriesPage = () => {
                 }
               />
               <FilterRow
+                label="Language"
+                options={libraryFilterOptions.language}
+                value={libraryFilters.language}
+                onChange={(language) =>
+                  setLibraryFilters((current) => ({ ...current, language }))
+                }
+              />
+              <FilterRow
                 label="Sort by"
-                options={libraryFilterOptions.sort}
+                options={seriesLibrarySortOptions}
                 value={libraryFilters.sort}
                 onChange={(sort) =>
                   setLibraryFilters((current) => ({ ...current, sort }))
